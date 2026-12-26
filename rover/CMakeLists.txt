@@ -1,0 +1,44 @@
+cmake_minimum_required(VERSION 3.18)
+project(pathfinder_rover LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+
+# Everything that runs without a rover attached.
+add_library(rover_core STATIC
+  src/drive/drive_controller.cpp
+  src/drive/mixer.cpp
+  src/net/control_server.cpp
+  src/protocol/gamepad_protocol.cpp
+)
+target_include_directories(rover_core PUBLIC src)
+
+add_executable(pathfinder-rover src/main.cpp)
+target_link_libraries(pathfinder-rover PRIVATE rover_core)
+
+# Without lgpio (on a Mac, say) the program still builds, for --simulate only.
+find_path(LGPIO_INCLUDE_DIR lgpio.h)
+find_library(LGPIO_LIBRARY lgpio)
+if(LGPIO_INCLUDE_DIR AND LGPIO_LIBRARY)
+  target_sources(pathfinder-rover PRIVATE src/hardware/lgpio_motors.cpp)
+  target_include_directories(pathfinder-rover PRIVATE ${LGPIO_INCLUDE_DIR})
+  target_link_libraries(pathfinder-rover PRIVATE ${LGPIO_LIBRARY})
+  target_compile_definitions(pathfinder-rover PRIVATE ROVER_HAS_LGPIO)
+else()
+  message(WARNING "lgpio not found: building for --simulate only (on the Pi: sudo apt install liblgpio-dev)")
+endif()
+
+include(GNUInstallDirs)
+install(TARGETS pathfinder-rover RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+option(ROVER_BUILD_TESTS "Build the tests" ON)
+if(ROVER_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()

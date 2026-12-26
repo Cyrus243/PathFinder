@@ -1,0 +1,17 @@
+[Unit]
+Description=PathFinder rover
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/pathfinder-rover
+# Runs however the program ended, crashes included.
+ExecStopPost=/usr/local/bin/pathfinder-rover --stop-motors
+Restart=always
+RestartSec=1
+DynamicUser=yes
+SupplementaryGroups=gpio
+RuntimeDirectory=pathfinder-rover
+WorkingDirectory=/run/pathfinder-rover
+
+[Install]
+WantedBy=multi-user.target

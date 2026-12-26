@@ -1,0 +1,23 @@
+name: rover
+
+on:
+  push:
+    paths: [rover/**, .github/workflows/rover.yml]
+  pull_request:
+    paths: [rover/**, .github/workflows/rover.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: rover
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y liblgpio-dev
+      - run: cmake -B build -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+      - run: cmake --build build -j4
+      - run: ctest --test-dir build --output-on-failure
