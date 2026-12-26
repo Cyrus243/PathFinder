@@ -63,6 +63,14 @@ python3 main.py
 3. **Connect the Android gamepad app** to the Raspberry Pi's IP over TCP.
 4. **Control the rover remotely** and view the live camera feed.
 
+### Drive from a Mac
+With `main.py` running on the rover, on the Mac:
+```sh
+pip install pygame-ce
+python3 mac/drive.py <rover ip>
+```
+Use the arrow keys or WASD, and 1 to 7 for speed. The rover accepts one controller per run, so close the Android app and restart `main.py` before switching.
+
 ## Future Improvements
 - Introduce **BLE control configuration as an alternative communication method**
 - Improve **video streaming performance** using optimized encoding
