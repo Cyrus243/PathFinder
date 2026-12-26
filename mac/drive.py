@@ -3,8 +3,8 @@
     pip install pygame-ce
     python3 mac/drive.py <rover ip>
 
-Speaks the same TCP protocol as the Android gamepad app, so the rover needs
-no changes. See MotorDriver.command_parser for the receiving side.
+Works with the C++ rover program and with the Python main.py. The messages are
+described in protocol.md.
 """
 import argparse
 import socket
@@ -17,20 +17,24 @@ SEND_INTERVAL_MS = 100
 
 BUTTON = (1, 2, 1)
 LEFT_JOYSTICK = (1, 2, 3)
-SQUARE = 32  # spin left in place
+HEARTBEATS = (1, 2, 16)
 
-ARC = 30  # degrees off straight ahead; beyond 45 the rover steers wrongly
+CROSS = 16
+SQUARE = 32
+CIRCLE = 64
+
+ARC = 30  # degrees off straight ahead; beyond 45 the Python rover steers wrongly
 
 HELP = [
     "Arrows or WASD: drive and steer",
-    "Q: spin left in place",
+    "Q, E: spin left, right in place",
     "1 to 7: speed",
-    "Space: stop     Esc: quit",
+    "Space: stop, whoever drives     Esc: quit",
 ]
 
 
 def frame(command, button=0, joystick=0):
-    body = bytes([0xFF, *command, 0, button, joystick])
+    body = bytes([0xFF, *command, 0, button, joystick, 0])
     return bytes([len(body)]) + body
 
 
@@ -39,13 +43,16 @@ def joystick_byte(angle, radius):
     return (angle // 15) << 3 | radius
 
 
-STOP = frame(LEFT_JOYSTICK)
+LET_GO = frame(LEFT_JOYSTICK)
+STOP = frame(BUTTON, button=CROSS)
 
 
-def command_for(forward, back, left, right, spin, speed):
+def command_for(forward, back, left, right, spin_left, spin_right, speed):
     """The frame to send for the keys being held."""
     if forward == back:
-        return frame(BUTTON, button=SQUARE) if spin and not forward else STOP
+        if forward or spin_left == spin_right:
+            return LET_GO
+        return frame(BUTTON, button=SQUARE if spin_left else CIRCLE)
     steer = int(right) - int(left)
     angle = 90 - ARC * steer if forward else 270 + ARC * steer
     return frame(LEFT_JOYSTICK, joystick=joystick_byte(angle, speed))
@@ -53,7 +60,9 @@ def command_for(forward, back, left, right, spin, speed):
 
 def read_keys(speed):
     keys = pygame.key.get_pressed()
-    if keys[pygame.K_SPACE] or not pygame.key.get_focused():
+    if not pygame.key.get_focused():
+        return LET_GO
+    if keys[pygame.K_SPACE]:
         return STOP
     return command_for(
         keys[pygame.K_UP] or keys[pygame.K_w],
@@ -61,6 +70,7 @@ def read_keys(speed):
         keys[pygame.K_LEFT] or keys[pygame.K_a],
         keys[pygame.K_RIGHT] or keys[pygame.K_d],
         keys[pygame.K_q],
+        keys[pygame.K_e],
         speed,
     )
 
@@ -81,6 +91,8 @@ def drive(rover, host):
     speed = 4
     last, last_sent = None, 0
     clock = pygame.time.Clock()
+    # Promises to repeat the state below, so the rover stops soon after silence.
+    rover.sendall(frame(HEARTBEATS))
 
     while True:
         for event in pygame.event.get():
@@ -110,7 +122,7 @@ def main():
     try:
         rover = socket.create_connection((args.host, args.port), timeout=5)
     except OSError as e:
-        sys.exit(f"Can't reach the rover at {args.host}:{args.port} ({e}). Is main.py running?")
+        sys.exit(f"Can't reach the rover at {args.host}:{args.port} ({e}). Is the rover program running?")
 
     with rover:
         rover.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -121,9 +133,9 @@ def main():
         except OSError as e:
             sys.exit(f"Lost the connection to the rover ({e}).")
         finally:
-            # The rover keeps running its last command, so always end on a stop.
+            # The Python rover keeps running its last command after we leave.
             try:
-                rover.sendall(STOP)
+                rover.sendall(LET_GO)
             except OSError:
                 pass
             pygame.quit()

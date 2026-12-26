@@ -53,6 +53,8 @@ pip install -r requirements.txt
 ```
 
 ### 4. Run the Rover Control Server
+The C++ program in [`rover/`](rover/README.md) replaces the Python one below, which stays until the new one is proven on the real rover. Run one or the other:
+
 ```sh
 python3 main.py
 ```
@@ -64,12 +66,14 @@ python3 main.py
 4. **Control the rover remotely** and view the live camera feed.
 
 ### Drive from a Mac
-With `main.py` running on the rover, on the Mac:
+With the rover program running, on the Mac:
 ```sh
 pip install pygame-ce
 python3 mac/drive.py <rover ip>
 ```
-Use the arrow keys or WASD, and 1 to 7 for speed. The rover accepts one controller per run, so close the Android app and restart `main.py` before switching.
+Use the arrow keys or WASD, and 1 to 7 for speed. The phone and the Mac can be connected together: the last one to connect drives, and either can stop the rover.
+
+With the Python `main.py`, only one can connect per run, and E (spin right) does nothing.
 
 ## Future Improvements
 - Introduce **BLE control configuration as an alternative communication method**
