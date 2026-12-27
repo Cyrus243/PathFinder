@@ -39,7 +39,12 @@ def read_motors(recording: Path) -> list[tuple[int, float, float]]:
     with open(path, newline="") as f:
         reader = csv.reader(f)
         next(reader, None)
-        lines = [(int(r[0]), float(r[1]), float(r[2])) for r in reader if len(r) == 3]
+        lines = []
+        for row in reader:
+            try:
+                lines.append((int(row[0]), float(row[1]), float(row[2])))
+            except (ValueError, IndexError):
+                continue  # e.g. a last line cut off when the power went
     return sorted(lines)
 
 

@@ -121,3 +121,8 @@ def test_missing_or_empty_motors_file(tmp_path):
     assert read_motors(tmp_path) == []
     (tmp_path / "motors.csv").write_text("ns,left,right\n")
     assert read_motors(tmp_path) == []
+
+
+def test_cut_off_motor_line_is_skipped(tmp_path):
+    (tmp_path / "motors.csv").write_text("ns,left,right\n250,0.571,0.571\n500,1.0,-\n")
+    assert read_motors(tmp_path) == [(250, 0.571, 0.571)]

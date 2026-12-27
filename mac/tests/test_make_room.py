@@ -197,3 +197,43 @@ def test_runner_logs_output_and_exit_code(tmp_path):
     code = subprocess_runner([sys.executable, "-c", "print('hello'); raise SystemExit(3)"], log)
     assert code == 3
     assert "hello" in log.read_text()
+
+
+def test_spinning_only_drive_is_a_plain_error(tmp_path):
+    rec = make_recording(tmp_path / NAME)
+    (rec / "motors.csv").write_text("ns,left,right\n0,1.000,-1.000\n")
+    for _ in range(2):  # the same plain message again on a rerun
+        with pytest.raises(RoomError) as e:
+            make(rec, tmp_path / "rooms", FakeRun())
+        assert "no usable frames" in str(e.value)
+    assert not (tmp_path / "rooms" / NAME / ".done-pick").exists()
+
+
+def test_unreadable_picture_is_a_plain_error(tmp_path):
+    rec = make_recording(tmp_path / NAME)
+    for jpg in (rec / "large").glob("*.jpg"):
+        jpg.write_bytes(b"not a jpeg")
+    with pytest.raises(RoomError):
+        make(rec, tmp_path / "rooms", FakeRun())
+
+
+def test_changed_steps_train_again(tmp_path):
+    rec = make_recording(tmp_path / NAME)
+    make(rec, tmp_path / "rooms", FakeRun(), steps=100)
+    run = FakeRun()
+    make(rec, tmp_path / "rooms", run, steps=200)
+    assert run.calls == ["brush_app", "brush_app"]  # training, then the viewer
+    run = FakeRun()
+    make(rec, tmp_path / "rooms", run, steps=200)
+    assert run.calls == ["brush_app"]
+
+
+def test_viewer_exit_code_is_not_an_error(tmp_path):
+    rec = make_recording(tmp_path / NAME)
+    make(rec, tmp_path / "rooms", FakeRun(), open_viewer=False)
+
+    def viewer_quits_badly(argv, log):
+        return 1
+
+    splat = make(rec, tmp_path / "rooms", viewer_quits_badly)
+    assert splat.exists()

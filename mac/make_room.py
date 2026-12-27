@@ -162,7 +162,11 @@ def _pick(room: Room, recording: Path) -> None:
     if not frames:
         raise RoomError(f"{recording} has no large frames to build a room from.")
     scores = {f.seq: sharpness(recording / f.file) for f in frames}
-    pick = pick_frames(frames, scores, read_motors(recording))
+    frames = [f for f in frames if scores[f.seq] > 0]  # unreadable or blank pictures
+    pick = pick_frames(frames, scores, read_motors(recording)) if frames else None
+    if pick is None or not pick.frames:
+        raise RoomError(f"{recording} has no usable frames: every picture was unreadable, "
+                        "blank, or taken while spinning. Record again driving in curves.")
     if pick.warning:
         print(f"      Warning: {pick.warning}")
     images.mkdir(parents=True)
@@ -180,8 +184,11 @@ def _pick(room: Room, recording: Path) -> None:
 def _image_size(images: Path) -> tuple[int, int]:
     import cv2
 
-    first = sorted(images.glob("*.jpg"))[0]
-    height, width = cv2.imread(str(first), cv2.IMREAD_GRAYSCALE).shape
+    pictures = sorted(images.glob("*.jpg"))
+    image = cv2.imread(str(pictures[0]), cv2.IMREAD_GRAYSCALE) if pictures else None
+    if image is None:
+        raise RoomError(f"Can't read the pictures in {images}. Run again with --fresh.")
+    height, width = image.shape
     return width, height
 
 
@@ -228,8 +235,9 @@ def _colmap(room: Room, tools: Tools) -> Path:
 
 def _brush(room: Room, tools: Tools, dataset: Path, steps: int, max_resolution: int) -> Path:
     splat = room.folder / "splat.ply"
-    if room.done("brush") and splat.exists():
-        _stage(4, "brush", " (already done)")
+    settings = f"steps={steps} max_resolution={max_resolution}"
+    if room.done("brush") and splat.exists() and room.marker("brush").read_text() == settings:
+        _stage(4, "brush", f" (already done, {steps} steps)")
         return splat
     started = _stage(4, "brush", f": training the room on the GPU ({steps} steps)")
     room.start("brush")
@@ -238,7 +246,7 @@ def _brush(room: Room, tools: Tools, dataset: Path, steps: int, max_resolution: 
                  "Brush training")
     if not splat.exists():
         raise RoomError(f"Brush finished without writing {splat}. The details are in {room.log}")
-    room.finish("brush")
+    room.marker("brush").write_text(settings)
     _took(started)
     return splat
 
@@ -271,7 +279,8 @@ def run_room(recording: str, rooms: Path, tools: Tools, steps: int, max_resoluti
     splat = _brush(room, tools, dataset, steps, max_resolution)
     if open_viewer:
         _stage(5, "open", ": WASD to move, right-drag to look, Q/E down and up")
-        room.program(viewer_command(tools.brush, splat), "The Brush viewer")
+        # How the window was closed decides the exit code; the room is made either way.
+        room.run(viewer_command(tools.brush, splat), room.log)
     else:
         _stage(5, "open", " (skipped)")
     print(f"Room ready: {splat}")
