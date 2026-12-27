@@ -15,6 +15,8 @@ add_library(rover_core STATIC
   src/drive/drive_controller.cpp
   src/drive/mixer.cpp
   src/net/control_server.cpp
+  src/net/motor_feed.cpp
+  src/net/socket_util.cpp
   src/protocol/gamepad_protocol.cpp
 )
 target_include_directories(rover_core PUBLIC src)

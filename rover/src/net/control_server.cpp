@@ -1,5 +1,7 @@
 #include "net/control_server.hpp"
 
+#include "net/socket_util.hpp"
+
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -19,19 +21,6 @@ namespace {
 // The Android app reads lines and closes its side when it sees this one.
 constexpr std::string_view kQuitMessage = "quit\n";
 
-int check(int result, const char* what) {
-    if (result < 0) throw std::system_error(errno, std::generic_category(), what);
-    return result;
-}
-
-void set_option(int fd, int level, int option, int value) {
-    check(::setsockopt(fd, level, option, &value, sizeof value), "setsockopt");
-}
-
-void set_nonblocking(int fd) {
-    check(::fcntl(fd, F_SETFL, check(::fcntl(fd, F_GETFL), "fcntl") | O_NONBLOCK), "fcntl");
-}
-
 // The Android app is silent while the stick is held still, so the system has to
 // probe the connection to notice a lost phone. This takes about 3 seconds.
 void detect_dead_peer(int fd) {
@@ -43,24 +32,6 @@ void detect_dead_peer(int fd) {
 #endif
     set_option(fd, IPPROTO_TCP, TCP_KEEPINTVL, 1);
     set_option(fd, IPPROTO_TCP, TCP_KEEPCNT, 2);
-}
-
-UniqueFd listen_on(std::uint16_t port) {
-    UniqueFd fd(check(::socket(AF_INET, SOCK_STREAM, 0), "socket"));
-    set_option(fd.get(), SOL_SOCKET, SO_REUSEADDR, 1);
-    set_nonblocking(fd.get());
-
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_ANY);
-    address.sin_port = htons(port);
-    check(::bind(fd.get(), reinterpret_cast<const sockaddr*>(&address), sizeof address), "bind");
-    check(::listen(fd.get(), 4), "listen");
-    return fd;
-}
-
-bool is_temporary(int error) {
-    return error == EAGAIN || error == EWOULDBLOCK || error == EINTR;
 }
 
 }  // namespace
@@ -77,11 +48,7 @@ ControlServer::~ControlServer() {
 }
 
 std::uint16_t ControlServer::port() const {
-    sockaddr_in address{};
-    socklen_t size = sizeof address;
-    check(::getsockname(listener_.get(), reinterpret_cast<sockaddr*>(&address), &size),
-          "getsockname");
-    return ntohs(address.sin_port);
+    return local_port(listener_.get());
 }
 
 void ControlServer::poll(std::chrono::milliseconds max_wait) {
@@ -113,7 +80,7 @@ void ControlServer::accept_client() {
     if (socket.get() < 0) return;  // it left before we got to it
 
     try {
-        set_nonblocking(socket.get());
+        prepare_socket(socket.get());
         detect_dead_peer(socket.get());
     } catch (const std::system_error& e) {
         std::cerr << "Refused a controller: " << e.what() << std::endl;

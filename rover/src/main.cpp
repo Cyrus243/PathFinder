@@ -12,6 +12,7 @@
 #include "drive/drive_controller.hpp"
 #include "hardware/simulated_motors.hpp"
 #include "net/control_server.hpp"
+#include "net/motor_feed.hpp"
 #ifdef ROVER_HAS_LGPIO
 #include "hardware/lgpio_motors.hpp"
 #endif
@@ -22,6 +23,7 @@ constexpr auto kTick = std::chrono::milliseconds(50);
 constexpr std::string_view kUsage =
     "Usage: pathfinder-rover [options]\n"
     "  --port N       TCP port for the controllers (default 3000)\n"
+    "  --motor-feed-port N  TCP port that reports the wheel speeds (default 3002)\n"
     "  --gpiochip N   GPIO chip the motors are on (default 0)\n"
     "  --simulate     print motor speeds instead of moving\n"
     "  --stop-motors  turn the motors off and exit\n"
@@ -29,6 +31,7 @@ constexpr std::string_view kUsage =
 
 struct Options {
     std::uint16_t port = 3000;
+    std::uint16_t motor_feed_port = 3002;
     int gpiochip = 0;
     bool simulate = false;
     bool stop_motors = false;
@@ -54,6 +57,8 @@ Options parse_options(int argc, char** argv) {
         const auto value = [&]() -> std::string_view { return i + 1 < argc ? argv[++i] : ""; };
         if (flag == "--port") {
             options.port = parse_number<std::uint16_t>(flag, value());
+        } else if (flag == "--motor-feed-port") {
+            options.motor_feed_port = parse_number<std::uint16_t>(flag, value());
         } else if (flag == "--gpiochip") {
             options.gpiochip = parse_number<int>(flag, value());
         } else if (flag == "--simulate") {
@@ -86,13 +91,20 @@ void request_stop(int) {
 
 void run(const Options& options) {
     const auto motors = make_motors(options);
-    rover::DriveController controller(*motors);
-    if (options.stop_motors) return;
+    if (options.stop_motors) {
+        motors->set(rover::kStopped);
+        return;
+    }
 
+    rover::MotorFeed feed(options.motor_feed_port);
+    rover::ReportingMotors reporting(*motors, feed);
+    rover::DriveController controller(reporting);
     rover::ControlServer server(options.port, controller);
-    std::cout << "Waiting for controllers on port " << server.port() << std::endl;
+    std::cout << "Waiting for controllers on port " << server.port() << ", motor feed on port "
+              << feed.port() << std::endl;
     while (!stop_requested) {
         server.poll(kTick);
+        feed.poll();
         controller.tick(rover::Clock::now());
     }
 }

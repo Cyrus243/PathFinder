@@ -11,6 +11,7 @@ FetchContent_MakeAvailable(doctest)
 add_executable(rover_tests
   main.cpp
   control_server_test.cpp
+  motor_feed_test.cpp
   drive_controller_test.cpp
   gamepad_protocol_test.cpp
   mixer_test.cpp

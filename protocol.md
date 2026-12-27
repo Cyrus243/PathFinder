@@ -51,3 +51,19 @@ disconnect, it depends on the controller:
 ## From the rover
 
 The rover sends the line `quit` before it shuts down.
+
+## Motor feed
+
+`pathfinder-rover` reports the wheel speeds on TCP port 3002 (`--motor-feed-port`).
+It is read-only: anything sent to it is ignored.
+
+Each time the speeds change it sends one text line:
+
+```
+<ns>,<left>,<right>
+```
+
+`ns` is the time of the change in nanoseconds on the Pi's monotonic clock
+(the same clock as the camera's frame timestamps). `left` and `right` go from
+-1.000 (full reverse) to 1.000 (full forward). A reader that falls more than
+64 KiB behind is disconnected, so the rover never waits for it.
