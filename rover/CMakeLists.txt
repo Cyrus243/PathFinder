@@ -34,6 +34,12 @@ target_include_directories(video_core PUBLIC src ${TURBOJPEG_INCLUDE_DIR})
 find_package(Threads REQUIRED)
 target_link_libraries(video_core PUBLIC ${TURBOJPEG_LIBRARY} Threads::Threads)
 
+# The camera program's network side.
+add_library(camera_core STATIC
+  src/net/video_server.cpp
+)
+target_link_libraries(camera_core PUBLIC rover_core video_core)
+
 add_executable(pathfinder-rover src/main.cpp)
 target_link_libraries(pathfinder-rover PRIVATE rover_core)
 

@@ -18,9 +18,10 @@ add_executable(rover_tests
   jpeg_encoder_test.cpp
   mixer_test.cpp
   recorder_test.cpp
+  video_server_test.cpp
   video_protocol_test.cpp
 )
-target_link_libraries(rover_tests PRIVATE rover_core video_core doctest::doctest)
+target_link_libraries(rover_tests PRIVATE camera_core doctest::doctest)
 
 # Checks the wiring against a fake lgpio, so only the header is needed.
 if(LGPIO_INCLUDE_DIR)
