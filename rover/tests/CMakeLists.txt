@@ -14,6 +14,7 @@ add_executable(rover_tests
   motor_feed_test.cpp
   drive_controller_test.cpp
   gamepad_protocol_test.cpp
+  jpeg_encoder_test.cpp
   mixer_test.cpp
   video_protocol_test.cpp
 )

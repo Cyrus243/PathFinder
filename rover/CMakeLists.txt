@@ -22,10 +22,14 @@ add_library(rover_core STATIC
 target_include_directories(rover_core PUBLIC src)
 
 # The camera program's logic: no sockets, no camera.
+find_path(TURBOJPEG_INCLUDE_DIR turbojpeg.h REQUIRED)
+find_library(TURBOJPEG_LIBRARY turbojpeg REQUIRED)
 add_library(video_core STATIC
+  src/video/jpeg_encoder.cpp
   src/video/video_protocol.cpp
 )
-target_include_directories(video_core PUBLIC src)
+target_include_directories(video_core PUBLIC src ${TURBOJPEG_INCLUDE_DIR})
+target_link_libraries(video_core PUBLIC ${TURBOJPEG_LIBRARY})
 
 add_executable(pathfinder-rover src/main.cpp)
 target_link_libraries(pathfinder-rover PRIVATE rover_core)

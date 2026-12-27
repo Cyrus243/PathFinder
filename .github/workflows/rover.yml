@@ -17,7 +17,7 @@ jobs:
         working-directory: rover
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y liblgpio-dev
+      - run: sudo apt-get update && sudo apt-get install -y liblgpio-dev libturbojpeg0-dev
       - run: cmake -B build -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
       - run: cmake --build build -j4
       - run: ctest --test-dir build --output-on-failure

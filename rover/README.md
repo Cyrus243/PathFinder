@@ -25,7 +25,7 @@ Everything runs on one thread. `DriveController` is not thread-safe.
 On the Pi:
 
 ```sh
-sudo apt install cmake g++ git liblgpio-dev
+sudo apt install cmake g++ git liblgpio-dev libturbojpeg0-dev libcamera-dev
 cmake -B build
 cmake --build build
 ctest --test-dir build
