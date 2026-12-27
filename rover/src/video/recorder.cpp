@@ -48,10 +48,11 @@ std::string Recorder::start(std::string folder_name, const std::string& camera_j
     std::lock_guard lock(mutex_);
     if (recording_) return folder_;
 
+    const std::string base = folder_name;
     for (int n = 2; fs::exists(root_ / folder_name); ++n) {
-        const auto underscore = folder_name.rfind("_");
-        if (n > 2 && underscore != std::string::npos) folder_name.erase(underscore);
-        folder_name += "_" + std::to_string(n);
+        folder_name = base;
+        folder_name += '_';
+        folder_name += std::to_string(n);
     }
     const fs::path folder = root_ / folder_name;
     try {
