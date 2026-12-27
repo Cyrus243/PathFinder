@@ -9,6 +9,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <span>
+#include <system_error>
 
 #include "net/socket_util.hpp"
 

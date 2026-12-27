@@ -5,6 +5,7 @@
 #include <array>
 #include <cerrno>
 #include <span>
+#include <system_error>
 
 #include "net/socket_util.hpp"
 
