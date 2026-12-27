@@ -25,6 +25,7 @@ target_include_directories(rover_core PUBLIC src)
 find_path(TURBOJPEG_INCLUDE_DIR turbojpeg.h REQUIRED)
 find_library(TURBOJPEG_LIBRARY turbojpeg REQUIRED)
 add_library(video_core STATIC
+  src/video/exposure.cpp
   src/video/jpeg_encoder.cpp
   src/video/video_protocol.cpp
 )
