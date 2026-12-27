@@ -167,9 +167,12 @@ TEST_CASE("a viewer that vanishes mid-frame is dropped without error") {
     CHECK(server.viewers() == 0);
 }
 
-TEST_CASE("a third viewer is refused") {
+TEST_CASE("a third viewer replaces the oldest") {
+    // A viewer whose Wi-Fi dropped keeps its slot until TCP gives up, which can
+    // take minutes: the viewer reconnecting must not be locked out.
     VideoServer server(0);
     const auto first = connect_to(server.port());
+    wait_for_viewers(server, 1);
     const auto second = connect_to(server.port());
     wait_for_viewers(server, 2);
     const auto third = connect_to(server.port());
@@ -178,8 +181,15 @@ TEST_CASE("a third viewer is refused") {
         std::this_thread::sleep_for(5ms);
     }
     CHECK(server.viewers() == 2);
+    timeval limit{1, 0};
+    ::setsockopt(first.get(), SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof limit);
     char byte = 0;
-    CHECK(::recv(third.get(), &byte, 1, 0) == 0);  // closed by the server
+    CHECK(::recv(first.get(), &byte, 1, 0) == 0);  // closed by the server
+
+    const auto frame = video::encode_frame(1, 2, std::vector<std::uint8_t>{0xFF, 0xD8});
+    server.send_frame(frame);
+    CHECK(read_available(third, 200ms) == frame);
+    CHECK(read_available(second, 200ms) == frame);
 }
 
 TEST_CASE("status messages reach a viewer that is behind on frames") {

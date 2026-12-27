@@ -44,8 +44,9 @@ public:
 
     // Starts a recording and returns its folder name. While recording, does nothing
     // and returns the current folder. Returns "" and sets the error if the folder
-    // can't be made.
-    std::string start(std::string folder_name, const std::string& camera_json);
+    // can't be made. first_motor_line, if given, is the speed already in effect.
+    std::string start(std::string folder_name, const std::string& camera_json,
+                      const std::string& first_motor_line = "");
     // Writes everything already queued, then closes the recording.
     void stop();
     bool recording() const;

@@ -44,7 +44,8 @@ Recorder::~Recorder() {
     writer_.join();
 }
 
-std::string Recorder::start(std::string folder_name, const std::string& camera_json) {
+std::string Recorder::start(std::string folder_name, const std::string& camera_json,
+                            const std::string& first_motor_line) {
     std::lock_guard lock(mutex_);
     if (recording_) return folder_;
 
@@ -66,6 +67,7 @@ std::string Recorder::start(std::string folder_name, const std::string& camera_j
         check_stream(frames_csv_, "frames.csv");
         motors_csv_ = std::ofstream(folder / "motors.csv", std::ios::binary);
         motors_csv_ << "ns,left,right\n";
+        if (!first_motor_line.empty()) motors_csv_ << first_motor_line << '\n';
         check_stream(motors_csv_, "motors.csv");
     } catch (const std::exception& e) {
         error_ = e.what();

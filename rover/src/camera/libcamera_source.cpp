@@ -10,6 +10,7 @@
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace rover::camera {
@@ -148,7 +149,9 @@ LibcameraSource::LibcameraSource(double lens_position) : impl_(std::make_unique<
     start_controls.set(lc::controls::LensPosition, static_cast<float>(lens_position));
     if (d.camera->start(&start_controls) != 0) throw std::runtime_error("Can't start the camera");
     d.started = true;
-    for (auto& request : d.requests) d.camera->queueRequest(request.get());
+    for (auto& request : d.requests) {
+        if (d.camera->queueRequest(request.get()) != 0) throw std::runtime_error("The camera refused a request");
+    }
 }
 
 LibcameraSource::~LibcameraSource() {
@@ -199,8 +202,9 @@ void LibcameraSource::release() {
         d.current->controls().merge(d.pending_controls);
         d.pending_controls.clear();
     }
-    d.camera->queueRequest(d.current);
+    const int queued = d.camera->queueRequest(d.current);
     d.current = nullptr;
+    if (queued != 0) throw std::runtime_error("The camera refused a request (" + std::to_string(queued) + ")");
 }
 
 void LibcameraSource::set_exposure(const video::Exposure& exposure) {

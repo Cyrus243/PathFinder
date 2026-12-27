@@ -156,3 +156,11 @@ TEST_CASE("a second recording in the same second gets its own folder") {
     recorder.stop();
     CHECK(fs::exists(root.path / "r_2" / "frames.csv"));
 }
+
+TEST_CASE("a recording starts with the motor speeds already known") {
+    TempDir root;
+    Recorder recorder(root.path);
+    recorder.start("r", "{}", "5,0.250,0.250");
+    recorder.stop();
+    CHECK(read_file(root.path / "r" / "motors.csv") == "ns,left,right\n5,0.250,0.250\n");
+}

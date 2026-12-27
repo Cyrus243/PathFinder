@@ -66,12 +66,14 @@ void VideoServer::accept_viewers() {
     while (true) {
         UniqueFd socket(::accept(listener_.get(), nullptr, nullptr));
         if (socket.get() < 0) return;
-        if (viewers_.size() >= kMaxViewers) continue;  // closing it tells the viewer
         try {
             prepare_socket(socket.get());
         } catch (const std::system_error&) {
             continue;
         }
+        // Full: the oldest goes. A viewer whose Wi-Fi dropped holds its slot until
+        // TCP gives up, which can take minutes; the newest is the one watching.
+        if (viewers_.size() >= kMaxViewers) viewers_.erase(viewers_.begin());
         viewers_.push_back({std::move(socket), {}, false});
     }
 }

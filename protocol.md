@@ -57,7 +57,8 @@ The rover sends the line `quit` before it shuts down.
 `pathfinder-rover` reports the wheel speeds on TCP port 3002 (`--motor-feed-port`).
 It is read-only: anything sent to it is ignored.
 
-Each time the speeds change it sends one text line:
+It sends the current speeds as soon as a reader connects, then one text line each
+time they change:
 
 ```
 <ns>,<left>,<right>
@@ -71,7 +72,7 @@ Each time the speeds change it sends one text line:
 ## Video
 
 `pathfinder-camera` sends live video on TCP port 3001 (`--video-port`). At most
-two viewers at a time.
+two viewers at a time: a third replaces the one that connected first.
 
 Every message from the camera is:
 

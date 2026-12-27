@@ -14,8 +14,9 @@ namespace rover {
 // "<ns>,<left>,<right>\n": ns counts from the steady clock's start, speeds have 3 decimals.
 std::string format_motor_line(Clock::time_point t, WheelSpeeds speeds);
 
-// Tells anyone listening on a TCP port how fast the wheels turn, one line per change
-// (see protocol.md, "Motor feed"). Read-only, and it never waits: a subscriber that
+// Tells anyone listening on a TCP port how fast the wheels turn: the current speeds on
+// connecting, then one line per change (see protocol.md, "Motor feed").
+// Read-only, and it never waits: a subscriber that
 // falls more than kMaxBacklog bytes behind is disconnected.
 class MotorFeed {
 public:
@@ -41,6 +42,7 @@ private:
 
     UniqueFd listener_;
     std::vector<Subscriber> subscribers_;
+    std::string last_line_;  // what a new subscriber gets first
 };
 
 // Motors that also report every change to a MotorFeed.

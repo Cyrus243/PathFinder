@@ -11,7 +11,8 @@ namespace rover {
 
 // Sends live video to viewers over TCP (protocol.md, "Video") and collects their
 // commands. Never waits: a viewer that is still receiving a frame misses the next
-// ones until it catches up, so a slow viewer can't hold up the camera.
+// ones until it catches up, so a slow viewer can't hold up the camera. When
+// kMaxViewers are connected, a new viewer replaces the oldest.
 class VideoServer {
 public:
     static constexpr std::size_t kMaxViewers = 2;

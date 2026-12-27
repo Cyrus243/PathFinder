@@ -18,6 +18,7 @@ add_executable(rover_tests
   jpeg_encoder_test.cpp
   mixer_test.cpp
   recorder_test.cpp
+  stall_watch_test.cpp
   video_server_test.cpp
   video_protocol_test.cpp
 )

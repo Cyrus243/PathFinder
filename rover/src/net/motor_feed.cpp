@@ -47,12 +47,19 @@ void MotorFeed::poll() {
         } catch (const std::system_error&) {
             continue;  // couldn't set it up: leave it out
         }
-        subscribers_.push_back({std::move(socket), {}});
+        Subscriber subscriber{std::move(socket), last_line_};
+        if (!subscriber.pending.empty()) {
+            const long sent = send_some(subscriber.socket.get(), as_bytes(subscriber.pending));
+            if (sent < 0) continue;  // gone already
+            subscriber.pending.erase(0, static_cast<std::size_t>(sent));
+        }
+        subscribers_.push_back(std::move(subscriber));
     }
 }
 
 void MotorFeed::publish(Clock::time_point t, WheelSpeeds speeds) {
     const std::string line = format_motor_line(t, speeds);
+    last_line_ = line;
     std::erase_if(subscribers_, [&](Subscriber& subscriber) {
         subscriber.pending += line;
         if (subscriber.pending.size() > kMaxBacklog) return true;  // too slow

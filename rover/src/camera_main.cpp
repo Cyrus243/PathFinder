@@ -20,6 +20,7 @@
 #include "video/exposure.hpp"
 #include "video/jpeg_encoder.hpp"
 #include "video/recorder.hpp"
+#include "video/stall_watch.hpp"
 #include "video/video_protocol.hpp"
 
 namespace {
@@ -109,10 +110,13 @@ void run(const Options& options) {
     video::Exposure latest;
     std::uint64_t frames_since_recording = 0;
     bool was_recording = false;
+    std::string last_motor_line;  // the speed in effect, for the start of a recording
     auto next_status = std::chrono::steady_clock::now();
+    video::StallWatch stall_watch(std::chrono::steady_clock::now());
 
     while (!stop_requested) {
         if (const auto frame = source.next(std::chrono::milliseconds(50))) {
+            stall_watch.frame(std::chrono::steady_clock::now());
             const auto small = encoder.encode(frame->small, kSmallQuality);
             server.send_frame(video::encode_frame(frame->seq, frame->sensor_ns, small));
             if (recorder.recording()) {
@@ -140,8 +144,9 @@ void run(const Options& options) {
                 case video::ViewerCommand::StartRecording:
                     if (!recorder.recording()) {
                         frames_since_recording = 0;
-                        const auto folder = recorder.start(
-                            video::folder_name_for(std::chrono::system_clock::now()), source.describe());
+                        const auto folder =
+                            recorder.start(video::folder_name_for(std::chrono::system_clock::now()),
+                                           source.describe(), last_motor_line);
                         if (folder.empty()) {
                             std::cerr << "Can't start recording: " << recorder.status(false).error << std::endl;
                         }
@@ -160,7 +165,11 @@ void run(const Options& options) {
         }
 
         // Read the feed even when not recording, so the rover never sees us fall behind.
-        for (const auto& line : motors.read_lines()) recorder.add_motor_line(line);
+        for (const auto& line : motors.read_lines()) {
+            recorder.add_motor_line(line);
+            last_motor_line = line;
+        }
+        if (!motors.connected()) last_motor_line.clear();  // the rover stopped: speed unknown
 
         const bool recording = recorder.recording();
         if (recording != was_recording) {
@@ -176,6 +185,10 @@ void run(const Options& options) {
         }
 
         const auto now = std::chrono::steady_clock::now();
+        if (stall_watch.stalled(now)) {
+            recorder.stop();  // keep what was recorded
+            throw std::runtime_error("The camera stopped delivering frames (check the cable)");
+        }
         if (now >= next_status) {
             server.send_status(video::encode_status(recorder.status(motors.connected())));
             next_status = now + kStatusInterval;

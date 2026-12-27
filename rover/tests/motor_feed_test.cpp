@@ -127,3 +127,13 @@ TEST_CASE("a refused feed connection reports not connected") {
     CHECK(lines.empty());
     CHECK_FALSE(client.connected());
 }
+
+TEST_CASE("a new subscriber first gets the current speeds") {
+    MotorFeed feed(0);
+    const auto t = Clock::now();
+    feed.publish(t, {0.5, 0.5});  // before anyone listens
+    MotorFeedClient client("127.0.0.1", feed.port());
+    subscribe(feed, client);
+
+    CHECK(read_lines(feed, client, 1) == std::vector<std::string>{ns_text(t) + ",0.500,0.500"});
+}
