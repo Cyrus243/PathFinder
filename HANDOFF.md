@@ -1,6 +1,6 @@
 # Handoff
 
-State of the work on 27 December 2026, on branch `claude/vigilant-davinci-myrwue`.
+State of the work on 26 December 2026 (evening, Canada), on branch `claude/vigilant-davinci-myrwue`.
 Nothing is merged into `main` and there is no pull request.
 
 ## Goal
@@ -15,8 +15,8 @@ easy to maintain and extend, with clear separation between parts.
 
 | Step | State |
 |---|---|
-| 1. Motors, control and automatic stop in C++ | Written, **not yet tried on the real rover** |
-| 2. Camera, live video, recording | Not started |
+| 1. Motors, control and automatic stop in C++ | **Works on the real rover from the Mac.** Phone not tried yet |
+| 2. Camera, live video, recording | Camera works. Plan written: [docs/superpowers/plans/2026-12-26-camera-video-recording.md](docs/superpowers/plans/2026-12-26-camera-video-recording.md). Code not started |
 | 3. 3D room on the Mac | Not started |
 | 4. Live SLAM on the Pi | Not started |
 | 5. Self-driving | Not started |
@@ -32,41 +32,42 @@ What exists:
 - `main.py`, `scripts/`, `constants.py`: the old Python version. Keep it until the
   C++ one is proven on the rover, then remove it.
 
-Checked with simulated motors only: the unit tests, `drive.py` against both rover
-programs, and normal joystick positions giving the same motor speeds as Python.
-With the network cut while driving, the rover stopped after 0.4 s for a Mac and
-2.2 s for a simulated phone. The real Android app, the motor pins, the systemd
-service and `drive.py` on a Mac have not been tried.
+Tried on the real rover on 26 December, wheels lifted: built on the Pi, unit
+tests pass, and the owner reported the Mac test working (`drive.py`: directions,
+spins and stopping when the Mac's Wi-Fi goes off). In a simulated run the cut-off
+stop took about 0.4 s. The Android app and the systemd service have not been tried.
+
+## The Pi, as found on 26 December
+
+- Reach it with `ssh indelible@raspberrypi.local`: 192.168.2.36 on Wi-Fi
+  (`Pricecap`), 192.168.2.118 on Ethernet. Debian 12 (bookworm).
+- **The motor pins are on GPIO chip 15** (`pinctrl-rp1`), not 0 or 4. Always run
+  `./build/pathfinder-rover --gpiochip 15`. `gpiodetect` lists the chips.
+- The C++ program is built in `~/pathfinder-handoff/rover`. `~/vscode/pathfinder`
+  is an older copy with unsaved work on a local branch (`feature-command-parser`):
+  leave it alone.
+- **Camera:** a standard Camera Module 3 (imx708, not the wide one) on CAM0.
+  Modes: 1536x864 at 120 fps, 2304x1296 at 56 fps, 4608x2592 at 14 fps.
+  libcamera 0.5.2 and rpicam-apps 1.9.0 are installed. If it isn't detected,
+  reseat the ribbon cable with the power off: it only showed up after that.
+- **Wi-Fi is shared with the map-five project.** map-five puts Nexmon CSI firmware
+  on the Wi-Fi chip, which stops the Pi from using Wi-Fi as a normal connection
+  (it joins, but gets no address). The normal firmware is on now. To switch, then
+  restart:
+  `sudo update-alternatives --set cyfmac43455-sdio.bin /lib/firmware/cypress/cyfmac43455-sdio-standard.bin`
+  (normal) or `... /usr/lib/firmware/nexmon/brcmfmac43455-sdio.bin` (Nexmon).
+  A USB Wi-Fi adapter would let both projects work without switching.
+- A program started over SSH stops when that SSH session closes. Keep the
+  terminal open, or use the systemd service.
 
 ## Do this next
 
-Lift the wheels off the ground and stop `main.py` first. On the Pi, from the
-PathFinder folder:
+Step 2, following the plan in
+[docs/superpowers/plans/2026-12-26-camera-video-recording.md](docs/superpowers/plans/2026-12-26-camera-video-recording.md).
+On the Pi, first: `sudo apt install libcamera-dev libturbojpeg0-dev`.
 
-```sh
-git fetch && git checkout claude/vigilant-davinci-myrwue && git pull
-sudo apt install cmake g++ git liblgpio-dev
-cd rover
-cmake -B build && cmake --build build
-./build/pathfinder-rover
-```
-
-Then check:
-
-1. Forward, back and both curves go the right way, from the phone and the Mac.
-2. Spinning works: Q and E on the Mac, square (left) and circle (right) on the phone.
-3. Turning off the Mac's Wi-Fi while driving stops the wheels.
-
-If "open GPIO" fails, try `--gpiochip 4`: the number depends on the Pi's system
-version. If a side turns the wrong way, the pins are at the top of
-`rover/src/hardware/lgpio_motors.cpp`.
-
-Before step 2, collect these from the Pi:
-
-```sh
-cat /etc/os-release            # decides which camera packages to use
-rpicam-hello --list-cameras    # helps confirm which camera it is
-```
+Still open from step 1: drive from the Android app (forward, back, curves, square
+and circle to spin), and try the systemd service.
 
 ## The plan for the remaining steps
 
@@ -105,8 +106,8 @@ rpicam-hello --list-cameras    # helps confirm which camera it is
 
 ## Decisions and why
 
-- **Hardware:** Raspberry Pi 5, Camera Module 3 (believed to be the standard one, to
-  be confirmed) and an M2 Mac with 8 GB. There is a second wide-angle camera whose
+- **Hardware:** Raspberry Pi 5, Camera Module 3 (standard lens, confirmed on
+  26 December) and an M2 Mac with 8 GB. There is a second wide-angle camera whose
   exact model is unknown. No NVIDIA GPU.
 - **The detailed model is built after the drive, on the Mac.** Building it live, with
   MASt3R-SLAM for example, needs a large NVIDIA GPU. If the Mac can't cope, a rented
@@ -125,6 +126,8 @@ rpicam-hello --list-cameras    # helps confirm which camera it is
 ## Known limits
 
 - Anyone on the same Wi-Fi can drive the rover: there is no password.
+- The program's default `--gpiochip 0` doesn't exist on this Pi; finding the chip
+  by its name (`pinctrl-rp1`) would remove the need for the option.
 - Bluetooth is not carried over to C++, and `launch_ble_server` in `main.py` is broken.
 - `scripts/core/udp_packet.py` stops rebuilding frames after 256, because the frame
   number wraps to 0. Don't reuse it as is for the video.
