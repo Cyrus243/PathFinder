@@ -77,8 +77,19 @@ def pick_largest_model(counts: dict[str, int]) -> str:
     return max(counts, key=lambda name: counts[name])
 
 
+RECORD_BETTER = "Record again with more light, for longer, driving in curves without spinning."
+
+
 def registration_problem(registered: int, total: int) -> str | None:
-    if registered < 30 or registered < 0.5 * total:
-        return (f"COLMAP placed only {registered} of {total} frames. Record again with more "
-                "light, for longer, driving in curves without spinning.")
+    """Too few frames placed to train a room at all."""
+    if registered < 30:
+        return f"COLMAP placed only {registered} of {total} frames. {RECORD_BETTER}"
+    return None
+
+
+def registration_warning(registered: int, total: int) -> str | None:
+    """Enough to train, but the room will only cover part of the drive."""
+    if registered < 0.5 * total:
+        return (f"COLMAP placed only {registered} of {total} frames, so the room will cover "
+                f"part of the drive. {RECORD_BETTER}")
     return None

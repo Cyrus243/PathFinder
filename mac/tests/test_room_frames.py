@@ -68,6 +68,15 @@ def test_picks_are_spread_over_the_drive():
     assert [f.seq for f in picked] == sorted(f.seq for f in picked)
 
 
+def test_long_stops_do_not_waste_picks():
+    # 300 moving frames, then a 60 s stop, then 300 moving frames.
+    fs = frames(300) + frames(300, start=900 * STEP)
+    fs = [Frame(i, f.ns, f.file) for i, f in enumerate(fs)]
+    motors = [(0, 0.6, 0.6), (300 * STEP, 0.0, 0.0), (900 * STEP, 0.6, 0.6)]
+    pick = pick_frames(fs, even_scores(fs), motors, target=250)
+    assert len(pick.frames) == 250
+
+
 def test_few_frames_are_all_used_with_a_warning():
     fs = frames(80)
     pick = pick_frames(fs, even_scores(fs), [(0, 0.6, 0.6)])

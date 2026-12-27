@@ -97,4 +97,13 @@ def test_registration_problem():
     message = registration_problem(20, 200)
     assert message is not None and "20 of 200" in message and "light" in message
     assert registration_problem(180, 200) is None
-    assert registration_problem(40, 100) is not None
+    assert registration_problem(62, 150) is None  # enough to train a room, even if under half
+    assert registration_problem(29, 40) is not None
+
+
+def test_registration_warning():
+    from room_steps import registration_warning
+
+    message = registration_warning(62, 150)
+    assert message is not None and "62 of 150" in message
+    assert registration_warning(140, 150) is None

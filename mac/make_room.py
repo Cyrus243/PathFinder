@@ -28,6 +28,7 @@ from room_steps import (  # noqa: E402
     model_to_text_command,
     pick_largest_model,
     registration_problem,
+    registration_warning,
     undistort_command,
     viewer_command,
 )
@@ -226,6 +227,9 @@ def _colmap(room: Room, tools: Tools) -> Path:
     problem = registration_problem(counts[best], total)
     if problem:
         raise RoomError(problem)
+    warning = registration_warning(counts[best], total)
+    if warning:
+        print(f"      Warning: {warning}")
     room.program(undistort_command(tools.colmap, images, models / best, dataset),
                  "COLMAP undistortion")
     room.finish("colmap")

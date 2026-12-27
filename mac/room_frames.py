@@ -106,14 +106,12 @@ def pick_frames(
     if count >= len(kept):
         picked = kept
     else:
-        first, last = kept[0].ns, kept[-1].ns
-        width = (last - first) / count
-        best: dict[int, Frame] = {}
-        for f in kept:
-            window = min(count - 1, int((f.ns - first) / width))
-            if window not in best or scores[f.seq] > scores[best[window].seq]:
-                best[window] = f
-        picked = [best[w] for w in sorted(best)]
+        # Equal runs of the frames left, so long stops (already one frame
+        # each) don't use up picks the way equal stretches of time would.
+        picked = []
+        for k in range(count):
+            run = kept[k * len(kept) // count:(k + 1) * len(kept) // count]
+            picked.append(max(run, key=lambda fr: scores[fr.seq]))
 
     warning = None
     if len(picked) < minimum:
