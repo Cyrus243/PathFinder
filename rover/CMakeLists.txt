@@ -21,6 +21,12 @@ add_library(rover_core STATIC
 )
 target_include_directories(rover_core PUBLIC src)
 
+# The camera program's logic: no sockets, no camera.
+add_library(video_core STATIC
+  src/video/video_protocol.cpp
+)
+target_include_directories(video_core PUBLIC src)
+
 add_executable(pathfinder-rover src/main.cpp)
 target_link_libraries(pathfinder-rover PRIVATE rover_core)
 

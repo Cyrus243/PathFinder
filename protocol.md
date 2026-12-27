@@ -67,3 +67,38 @@ Each time the speeds change it sends one text line:
 (the same clock as the camera's frame timestamps). `left` and `right` go from
 -1.000 (full reverse) to 1.000 (full forward). A reader that falls more than
 64 KiB behind is disconnected, so the rover never waits for it.
+
+## Video
+
+`pathfinder-camera` sends live video on TCP port 3001 (`--video-port`). At most
+two viewers at a time.
+
+Every message from the camera is:
+
+| Bytes | Value |
+|---|---|
+| 1 | type: `1` frame, `2` status |
+| 4 | payload length, big-endian |
+| n | payload |
+
+**Frame payload:** frame number (4 bytes, big-endian), sensor time in
+nanoseconds on the Pi's monotonic clock (8 bytes, big-endian), then one JPEG
+(768x432). A viewer that can't keep up misses frames; it never gets half of one.
+
+**Status payload,** once a second, one line of JSON:
+
+```json
+{"recording":true,"folder":"2026-12-27_10-00-00","seconds":42.1,"large_frames":421,"dropped":0,"motors":true,"error":""}
+```
+
+`dropped` counts frames the Pi couldn't write in time; `motors` says whether
+the motor feed is connected; `error` is empty unless recording stopped because
+of a problem.
+
+A viewer sends single bytes:
+
+| Byte | Action |
+|---|---|
+| `R` | Start recording (does nothing if already recording) |
+| `S` | Stop recording |
+| `L` | Measure the light again for 2 seconds, then lock exposure |
