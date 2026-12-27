@@ -79,6 +79,16 @@ opens and is recognisable (floor, wall heater, a bag) but rough: 17,731 splats
 from dark frames. The 7 s recording is too short: COLMAP placed none of its 34
 frames, and the command says so.
 
+Later on 27 December a 69 s drive in curves with no spinning
+(`2026-12-27_07-19-48`, brighter: gain 4 to 6 instead of 16) gave a much clearer
+room: 250 frames picked, COLMAP placed 81 in 4 pieces (largest used) in 2.5
+minutes, Brush made 56,416 splats in 63 minutes (slower with Chrome open and the
+Mac swapping). Door frames, hinges and the wooden floor are sharp. Two earlier
+tries that day died: the Pi browned out ("Undervoltage detected!" in
+`journalctl -k`) when the motors pulled current on a weak battery. Charge it, or
+power the Pi from a power bank. Tapping the keys gave a recording with only
+12 s of movement: hold them instead.
+
 Now record again with as much light as possible, at speed 3 or 4, in curves with
 no spinning and few stops, for 2 to 3 minutes, then make the room straight from
 the Pi:
