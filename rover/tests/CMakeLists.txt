@@ -17,6 +17,7 @@ add_executable(rover_tests
   gamepad_protocol_test.cpp
   jpeg_encoder_test.cpp
   mixer_test.cpp
+  recorder_test.cpp
   video_protocol_test.cpp
 )
 target_link_libraries(rover_tests PRIVATE rover_core video_core doctest::doctest)

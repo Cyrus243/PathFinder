@@ -27,10 +27,12 @@ find_library(TURBOJPEG_LIBRARY turbojpeg REQUIRED)
 add_library(video_core STATIC
   src/video/exposure.cpp
   src/video/jpeg_encoder.cpp
+  src/video/recorder.cpp
   src/video/video_protocol.cpp
 )
 target_include_directories(video_core PUBLIC src ${TURBOJPEG_INCLUDE_DIR})
-target_link_libraries(video_core PUBLIC ${TURBOJPEG_LIBRARY})
+find_package(Threads REQUIRED)
+target_link_libraries(video_core PUBLIC ${TURBOJPEG_LIBRARY} Threads::Threads)
 
 add_executable(pathfinder-rover src/main.cpp)
 target_link_libraries(pathfinder-rover PRIVATE rover_core)
