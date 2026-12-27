@@ -1,6 +1,6 @@
 # Handoff
 
-State of the work on 26 December 2026 (evening, Canada), on branch `claude/vigilant-davinci-myrwue`.
+State of the work on 27 December 2026 (night, Canada), on branch `claude/vigilant-davinci-myrwue`.
 Nothing is merged into `main` and there is no pull request.
 
 ## Goal
@@ -16,7 +16,7 @@ easy to maintain and extend, with clear separation between parts.
 | Step | State |
 |---|---|
 | 1. Motors, control and automatic stop in C++ | **Works on the real rover from the Mac.** Phone not tried yet |
-| 2. Camera, live video, recording | Camera works. Plan written: [docs/superpowers/plans/2026-12-26-camera-video-recording.md](docs/superpowers/plans/2026-12-26-camera-video-recording.md). Code not started |
+| 2. Camera, live video, recording | **Built and checked on the Pi** ([plan](docs/superpowers/plans/2026-12-26-camera-video-recording.md)). Still to do: a real two-minute drive with the lights on |
 | 3. 3D room on the Mac | Not started |
 | 4. Live SLAM on the Pi | Not started |
 | 5. Self-driving | Not started |
@@ -26,7 +26,12 @@ What exists:
 
 - `rover/`: the C++ program for the Pi. Structure, build and start on boot are in
   [rover/README.md](rover/README.md).
-- `mac/drive.py`: keyboard control from the Mac. See [readme.md](readme.md).
+- `mac/drive.py`: keyboard control from the Mac, with the live video; R records.
+  See [readme.md](readme.md).
+- `rover/` also builds `pathfinder-camera`: live video on port 3001 and
+  recordings in `~/recordings` on the Pi. The folder layout is in
+  [rover/README.md](rover/README.md).
+- `mac/check_recording.py`: checks a recording copied to the Mac.
 - `protocol.md`: the messages between the controllers and the rover.
 - `.github/workflows/rover.yml`: builds and tests `rover/` on GitHub.
 - `main.py`, `scripts/`, `constants.py`: the old Python version. Keep it until the
@@ -62,12 +67,37 @@ stop took about 0.4 s. The Android app and the systemd service have not been tri
 
 ## Do this next
 
-Step 2, following the plan in
-[docs/superpowers/plans/2026-12-26-camera-video-recording.md](docs/superpowers/plans/2026-12-26-camera-video-recording.md).
-On the Pi, first: `sudo apt install libcamera-dev libturbojpeg0-dev`.
+**Finish step 2 on the real rover.** Turn the room lights on: the exposure is
+capped at 10 ms to avoid blur, so at night the frames come out dark. On the Pi,
+in two terminals (or with the systemd services, not tried yet):
+
+```sh
+cd ~/pathfinder-handoff/rover
+./build/pathfinder-rover --gpiochip 15
+./build/pathfinder-camera
+```
+
+On the Mac: `python3 mac/drive.py 192.168.2.36`, press R, drive in curves around
+the room for two minutes, press R again. Then copy and check it:
+
+```sh
+scp -r indelible@raspberrypi.local:recordings/<folder> ~/pathfinder-recordings/
+python3 mac/check_recording.py ~/pathfinder-recordings/<folder>
+```
+
+Done when it prints `OK` with at least 120 s, and a few `large/` frames look
+sharp. Over Wi-Fi the copy takes about 3 minutes (361 MB for 2 minutes);
+Ethernet is faster.
+
+Already checked on 27 December, with the rover simulated: 125.5 s recorded,
+3769 small and 1257 large frames, nothing dropped, every small frame 33.3 ms
+after the last, recording kept going when the Mac's connection was cut, and the
+camera program used 46% of one core.
+
+Then **step 3**: the 3D room on the Mac, from that recording.
 
 Still open from step 1: drive from the Android app (forward, back, curves, square
-and circle to spin), and try the systemd service.
+and circle to spin), and try the systemd services.
 
 ## The plan for the remaining steps
 
