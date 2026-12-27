@@ -1,0 +1,15 @@
+[Unit]
+Description=PathFinder camera: live video and recordings
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/pathfinder-camera --recordings /var/lib/pathfinder/recordings
+Restart=always
+RestartSec=1
+DynamicUser=yes
+SupplementaryGroups=video
+StateDirectory=pathfinder/recordings
+WorkingDirectory=/var/lib/pathfinder
+
+[Install]
+WantedBy=multi-user.target

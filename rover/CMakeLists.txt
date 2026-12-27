@@ -55,8 +55,23 @@ else()
   message(WARNING "lgpio not found: building for --simulate only (on the Pi: sudo apt install liblgpio-dev)")
 endif()
 
+# The camera program needs libcamera 0.5 or newer, so it is built on the Pi only.
+find_package(PkgConfig)
+if(PkgConfig_FOUND)
+  pkg_check_modules(LIBCAMERA IMPORTED_TARGET libcamera>=0.5)
+endif()
+if(LIBCAMERA_FOUND)
+  add_executable(pathfinder-camera src/camera_main.cpp src/camera/libcamera_source.cpp)
+  target_link_libraries(pathfinder-camera PRIVATE camera_core PkgConfig::LIBCAMERA)
+else()
+  message(STATUS "libcamera 0.5 or newer not found: not building pathfinder-camera (on the Pi: sudo apt install libcamera-dev)")
+endif()
+
 include(GNUInstallDirs)
 install(TARGETS pathfinder-rover RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(TARGET pathfinder-camera)
+  install(TARGETS pathfinder-camera RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
 
 option(ROVER_BUILD_TESTS "Build the tests" ON)
 if(ROVER_BUILD_TESTS)
