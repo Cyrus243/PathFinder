@@ -16,7 +16,7 @@ easy to maintain and extend, with clear separation between parts.
 | Step | State |
 |---|---|
 | 1. Motors, control and automatic stop in C++ | **Works on the real rover from the Mac.** Phone not tried yet |
-| 2. Camera, live video, recording | **Built and checked on the Pi** ([plan](docs/superpowers/plans/2026-12-26-camera-video-recording.md)). Still to do: a real two-minute drive with the lights on |
+| 2. Camera, live video, recording | **Done** ([plan](docs/superpowers/plans/2026-12-26-camera-video-recording.md)). Tried on the real rover; the owner accepted it. A longer, brighter recording is still wanted for step 3 |
 | 3. 3D room on the Mac | Not started |
 | 4. Live SLAM on the Pi | Not started |
 | 5. Self-driving | Not started |
@@ -67,32 +67,27 @@ stop took about 0.4 s. The Android app and the systemd service have not been tri
 
 ## Do this next
 
-**Finish step 2 on the real rover.** Turn the room lights on: the exposure is
-capped at 10 ms to avoid blur, so at night the frames come out dark. On the Pi,
-in two terminals (or with the systemd services, not tried yet):
+**Step 3: the 3D room on the Mac.**
+
+Step 2 was tried on the real rover on 27 December: R, L, live video and
+recording all worked, with no gaps or dropped frames, and `motors.csv` starts
+with the speed in effect. The two recordings were short (7 s and 27 s) and dark:
+even after L the camera wanted 32.7 ms at full gain, and frames taken while
+spinning at full speed are smeared. For step 3, record again with as much light
+as possible, at speed 3 or 4, in curves with no spinning, for 2 to 3 minutes:
 
 ```sh
 cd ~/pathfinder-handoff/rover
 ./build/pathfinder-rover --gpiochip 15
 ./build/pathfinder-camera
-```
-
-On the Mac: `python3 mac/drive.py 192.168.2.36`, press R, drive in curves around
-the room for two minutes, press R again. Then copy and check it:
-
-```sh
+# on the Mac: python3 mac/drive.py 192.168.2.36, L, then R ... R
 scp -r indelible@raspberrypi.local:recordings/<folder> ~/pathfinder-recordings/
 python3 mac/check_recording.py ~/pathfinder-recordings/<folder>
 ```
 
-Done when it prints `OK` with at least 120 s, and a few `large/` frames look
-sharp. Over Wi-Fi the copy takes about 3 minutes (361 MB for 2 minutes);
-Ethernet is faster.
-
-Already checked on 27 December, with the rover simulated: 125.5 s recorded,
-3769 small and 1257 large frames, nothing dropped, every small frame 33.3 ms
-after the last, recording kept going when the Mac's connection was cut, and the
-camera program used 46% of one core.
+Over Wi-Fi the copy takes about 3 minutes for 2 minutes of recording (361 MB).
+If the room can't be made bright enough, raising the 10 ms exposure cap in
+`src/video/exposure.hpp` trades blur for brightness.
 
 Then **step 3**: the 3D room on the Mac, from that recording.
 
