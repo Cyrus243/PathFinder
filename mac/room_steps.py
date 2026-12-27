@@ -20,10 +20,16 @@ def colmap_commands(colmap: str, images: Path, work: Path, width: int, height: i
          "--ImageReader.camera_model", "SIMPLE_RADIAL",
          "--ImageReader.camera_params", f"{focal:.1f},{width / 2:.1f},{height / 2:.1f},0",
          "--FeatureExtraction.use_gpu", "0",
-         "--SiftExtraction.max_num_features", "4096"],
+         "--SiftExtraction.max_num_features", "4096",
+         # Full-size SIFT on 8 threads swaps an 8 GB Mac to a crawl.
+         "--FeatureExtraction.max_image_size", "1600",
+         "--FeatureExtraction.num_threads", "4"],
         [colmap, "sequential_matcher",
          "--database_path", database,
          "--FeatureMatching.use_gpu", "0",
+         "--FeatureMatching.num_threads", "4",
+         # Homebrew's faiss 1.16 crashes COLMAP 4.2.1's default CPU matcher.
+         "--SiftMatching.cpu_brute_force_matcher", "1",
          "--SequentialMatching.overlap", "20",
          "--SequentialMatching.quadratic_overlap", "1"],
         [colmap, "mapper",
@@ -59,7 +65,7 @@ def brush_command(brush: str, dataset: Path, out: Path, steps: int = 15000,
 
 
 def viewer_command(brush: str, splat: Path) -> list[str]:
-    return [brush, str(splat)]
+    return [brush, str(splat), "--with-viewer"]
 
 
 def count_registered_images(images_txt: str) -> int:

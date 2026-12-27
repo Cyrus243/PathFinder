@@ -75,6 +75,28 @@ Use the arrow keys or WASD, and 1 to 7 for speed. The phone and the Mac can be c
 
 With the Python `main.py`, only one can connect per run, and E (spin right) does nothing.
 
+### Walk through a 3D room
+Once, on the Mac (installs COLMAP with Homebrew, Brush from its GitHub release,
+and OpenCV with pip):
+```sh
+./mac/setup_room_tools.sh
+```
+Then, for a recording still on the Pi (by name) or one already copied (by folder):
+```sh
+python3 mac/make_room.py 2026-12-27_05-23-29
+python3 mac/make_room.py ~/pathfinder-recordings/2026-12-27_05-23-29
+```
+It picks the sharp frames, finds where each was taken (COLMAP, under a minute for
+a short drive), trains the room on the GPU (Brush, about 20 minutes) and opens it.
+In the viewer: WASD to move, Q and E for down and up, hold the right mouse button
+and drag to look around, arrow keys to turn.
+
+Each room is kept in `~/pathfinder-rooms/<recording>/` with its `log.txt`.
+Running the command again skips what is finished, so a stopped run carries on;
+`--fresh` starts over, `--no-open` skips the viewer, `--steps 5000` is quicker
+and rougher. If it says COLMAP placed too few frames, record again: brighter,
+longer, driving in curves without spinning.
+
 ## Future Improvements
 - Introduce **BLE control configuration as an alternative communication method**
 - Improve **video streaming performance** using optimized encoding

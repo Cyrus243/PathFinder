@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+import queue
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -39,8 +41,12 @@ class RoomError(Exception):
     """A failure explained in plain words."""
 
 
-def subprocess_runner(argv: list[str], log: Path) -> int:
-    """Run a program, adding its output to the log and showing it in the terminal."""
+def subprocess_runner(argv: list[str], log: Path, quiet_seconds: float = 60) -> int:
+    """Run a program, adding its output to the log and showing it in the terminal.
+
+    A program that prints nothing for a while gets a "still running" line, so a
+    long quiet stage (Brush trains silently) doesn't look stuck.
+    """
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "a") as out:
         out.write("\n$ " + " ".join(argv) + "\n")
@@ -52,7 +58,24 @@ def subprocess_runner(argv: list[str], log: Path) -> int:
             out.write(f"could not start: {e}\n")
             return 127
         assert process.stdout is not None
-        for line in process.stdout:
+        lines: queue.Queue[str | None] = queue.Queue()
+
+        def read() -> None:
+            for line in process.stdout:
+                lines.put(line)
+            lines.put(None)
+
+        threading.Thread(target=read, daemon=True).start()
+        started = time.monotonic()
+        while True:
+            try:
+                line = lines.get(timeout=quiet_seconds)
+            except queue.Empty:
+                minutes = int((time.monotonic() - started) // 60)
+                print(f"      still running ({minutes} min so far)", flush=True)
+                continue
+            if line is None:
+                break
             out.write(line)
             sys.stdout.write("    " + line)
             sys.stdout.flush()
@@ -177,6 +200,7 @@ def _colmap(room: Room, tools: Tools) -> Path:
     extract, match, mapper = colmap_commands(tools.colmap, images, work, *_image_size(images))
     room.program(extract, "COLMAP feature extraction")
     room.program(match, "COLMAP matching")
+    (work / "sparse").mkdir()  # the mapper needs it to exist
     room.run(mapper, room.log)  # fails when it can place nothing; checked below
 
     counts: dict[str, int] = {}

@@ -25,6 +25,10 @@ def test_colmap_starts_from_the_known_lens(tmp_path):
     assert option(extract, "--ImageReader.single_camera") == "1"
     assert option(extract, "--FeatureExtraction.use_gpu") == "0"
     assert option(extract, "--SiftExtraction.max_num_features") == "4096"
+    assert option(extract, "--FeatureExtraction.max_image_size") == "1600"
+    assert option(extract, "--FeatureExtraction.num_threads") == "4"
+    assert option(match, "--FeatureMatching.num_threads") == "4"
+    assert option(match, "--SiftMatching.cpu_brute_force_matcher") == "1"
     assert option(match, "--FeatureMatching.use_gpu") == "0"
     assert option(match, "--SequentialMatching.overlap") == "20"
     assert option(match, "--SequentialMatching.quadratic_overlap") == "1"
@@ -64,7 +68,7 @@ def test_brush_command(tmp_path):
 
 
 def test_viewer_command(tmp_path):
-    assert viewer_command("brush", tmp_path / "splat.ply") == ["brush", str(tmp_path / "splat.ply")]
+    assert viewer_command("brush", tmp_path / "splat.ply") == ["brush", str(tmp_path / "splat.ply"), "--with-viewer"]
 
 
 IMAGES_TXT = """# Image list with two lines of data per image:

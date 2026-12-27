@@ -17,7 +17,7 @@ easy to maintain and extend, with clear separation between parts.
 |---|---|
 | 1. Motors, control and automatic stop in C++ | **Works on the real rover from the Mac.** Phone not tried yet |
 | 2. Camera, live video, recording | **Done** ([plan](docs/superpowers/plans/2026-12-26-camera-video-recording.md)). Tried on the real rover; the owner accepted it. A longer, brighter recording is still wanted for step 3 |
-| 3. 3D room on the Mac | Not started |
+| 3. 3D room on the Mac | **Built and checked** ([design](docs/superpowers/specs/2026-12-27-3d-room-design.md), [plan](docs/superpowers/plans/2026-12-27-3d-room.md)). The 27 s recording gives a rough but recognisable room. Done once a longer, brighter recording gives a room worth walking through |
 | 4. Live SLAM on the Pi | Not started |
 | 5. Self-driving | Not started |
 | 6. Android app improvements (optional) | Not started |
@@ -28,6 +28,8 @@ What exists:
   [rover/README.md](rover/README.md).
 - `mac/drive.py`: keyboard control from the Mac, with the live video; R records.
   See [readme.md](readme.md).
+- `mac/make_room.py`: one command from a recording to a 3D room you walk through
+  (COLMAP on the CPU, Brush on the GPU). See [readme.md](readme.md).
 - `rover/` also builds `pathfinder-camera`: live video on port 3001 and
   recordings in `~/recordings` on the Pi. The folder layout is in
   [rover/README.md](rover/README.md).
@@ -67,29 +69,39 @@ stop took about 0.4 s. The Android app and the systemd service have not been tri
 
 ## Do this next
 
-**Step 3: the 3D room on the Mac.**
+**Finish step 3: a recording worth walking through.**
 
-Step 2 was tried on the real rover on 27 December: R, L, live video and
-recording all worked, with no gaps or dropped frames, and `motors.csv` starts
-with the speed in effect. The two recordings were short (7 s and 27 s) and dark:
-even after L the camera wanted 32.7 ms at full gain, and frames taken while
-spinning at full speed are smeared. For step 3, record again with as much light
-as possible, at speed 3 or 4, in curves with no spinning, for 2 to 3 minutes:
+Step 3 was built and tried on 27 December on the 27 s recording
+(`2026-12-27_05-23-29`): 71 of 267 frames were picked (the rest were spinning or
+standing still), COLMAP placed 41 of them in 26 s, and Brush trained for 21
+minutes on the GPU. Peak memory was 1.8 GB and the Mac stayed usable. The room
+opens and is recognisable (floor, wall heater, a bag) but rough: 17,731 splats
+from dark frames. The 7 s recording is too short: COLMAP placed none of its 34
+frames, and the command says so.
+
+Now record again with as much light as possible, at speed 3 or 4, in curves with
+no spinning and few stops, for 2 to 3 minutes, then make the room straight from
+the Pi:
 
 ```sh
 cd ~/pathfinder-handoff/rover
 ./build/pathfinder-rover --gpiochip 15
 ./build/pathfinder-camera
 # on the Mac: python3 mac/drive.py 192.168.2.36, L, then R ... R
-scp -r indelible@raspberrypi.local:recordings/<folder> ~/pathfinder-recordings/
-python3 mac/check_recording.py ~/pathfinder-recordings/<folder>
+python3 mac/make_room.py <recording name, e.g. 2026-12-28_10-00-00>
 ```
 
 Over Wi-Fi the copy takes about 3 minutes for 2 minutes of recording (361 MB).
 If the room can't be made bright enough, raising the 10 ms exposure cap in
-`src/video/exposure.hpp` trades blur for brightness.
+`src/video/exposure.hpp` trades blur for brightness. Expect Brush to take 20 to
+30 minutes; `--steps 5000` gives a quicker, rougher first look.
 
-Then **step 3**: the 3D room on the Mac, from that recording.
+Things learned on this Mac (COLMAP 4.2.1 from Homebrew, M2, 8 GB):
+- Full-size SIFT on 8 threads swapped the Mac to a crawl (35 s a picture).
+  Feature extraction is capped at 1600 px and 4 threads.
+- The default CPU matcher crashes in Homebrew's faiss 1.16.1; the brute-force
+  matcher is used instead.
+- Brush trains silently; the command prints "still running" every minute.
 
 Still open from step 1: drive from the Android app (forward, back, curves, square
 and circle to spin), and try the systemd services.

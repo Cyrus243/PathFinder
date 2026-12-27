@@ -52,8 +52,11 @@ class FakeRun:
         if step == "feature_extractor":
             Path(option(argv, "--database_path")).write_text("db")
         elif step == "mapper":
+            out = Path(option(argv, "--output_path"))
+            if not out.is_dir():
+                return 1  # like COLMAP: "`output_path` is not a directory."
             for name in self.placed:
-                (Path(option(argv, "--output_path")) / name).mkdir(parents=True)
+                (out / name).mkdir()
         elif step == "model_converter":
             name = Path(option(argv, "--input_path")).name
             out = Path(option(argv, "--output_path"))
@@ -176,3 +179,21 @@ def test_copy_command(tmp_path):
         assert f"--include={part}" in cmd
     assert cmd[-2] == f"indelible@raspberrypi.local:recordings/{NAME}/"
     assert cmd[-1] == str(tmp_path / "recording") + "/"
+
+
+def test_quiet_program_shows_it_is_still_running(tmp_path, capsys):
+    from make_room import subprocess_runner
+
+    code = subprocess_runner([sys.executable, "-c", "import time; time.sleep(0.7)"],
+                             tmp_path / "log.txt", quiet_seconds=0.2)
+    assert code == 0
+    assert "still running" in capsys.readouterr().out
+
+
+def test_runner_logs_output_and_exit_code(tmp_path):
+    from make_room import subprocess_runner
+
+    log = tmp_path / "log.txt"
+    code = subprocess_runner([sys.executable, "-c", "print('hello'); raise SystemExit(3)"], log)
+    assert code == 3
+    assert "hello" in log.read_text()
