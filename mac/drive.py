@@ -4,13 +4,17 @@
     python3 mac/drive.py <rover ip>
 
 Works with the C++ rover program and with the Python main.py. The messages are
-described in protocol.md.
+described in protocol.md. When pathfinder-camera runs on the rover, the window
+also shows its live video, and R starts and stops a recording on the rover.
 """
 import argparse
+import io
 import socket
 import sys
 
 import pygame
+
+from video import VideoLink
 
 PORT = 3000
 SEND_INTERVAL_MS = 100
@@ -30,7 +34,14 @@ HELP = [
     "Q, E: spin left, right in place",
     "1 to 7: speed",
     "Space: stop, whoever drives     Esc: quit",
+    "R: record     L: re-measure light",
 ]
+
+VIDEO_SIZE = (768, 432)
+WINDOW_SIZE = (800, 620)
+RED = (235, 70, 60)
+GREY = (150, 150, 150)
+WHITE = (230, 230, 230)
 
 
 def frame(command, button=0, joystick=0):
@@ -75,21 +86,47 @@ def read_keys(speed):
     )
 
 
-def draw(screen, font, host, speed):
+def video_line(status, connected):
+    """The text and colour describing the camera, under the video."""
+    if not connected:
+        return "Video: not connected", GREY
+    if status is None:
+        return "Video: connected", WHITE
+    if status.get("error"):
+        return f"Recording error: {status['error']}", RED
+    if status.get("recording"):
+        seconds = int(status.get("seconds", 0))
+        text = (f"REC {seconds // 60:02d}:{seconds % 60:02d}  {status.get('large_frames', 0)} frames"
+                f"  {status.get('dropped', 0)} dropped")
+        if not status.get("motors"):
+            text += "  (no motor feed)"
+        return text, RED
+    return "Video: R to record", WHITE
+
+
+def draw(screen, font, host, speed, picture, status, connected):
     screen.fill((24, 26, 30))
-    lines = [f"Connected to {host}     Speed {speed}/7", "", *HELP]
-    for i, line in enumerate(lines):
-        screen.blit(font.render(line, True, (230, 230, 230)), (24, 20 + i * 28))
+    video_area = pygame.Rect((16, 10), VIDEO_SIZE)
+    if picture is not None:
+        screen.blit(pygame.transform.smoothscale(picture, VIDEO_SIZE), video_area)
+    else:
+        pygame.draw.rect(screen, (40, 42, 48), video_area)
+    text, colour = video_line(status, connected)
+    lines = [(text, colour), (f"Connected to {host}     Speed {speed}/7", WHITE)]
+    lines += [(line, WHITE) for line in HELP]
+    for i, (line, line_colour) in enumerate(lines):
+        screen.blit(font.render(line, True, line_colour), (24, video_area.bottom + 10 + i * 24))
     pygame.display.flip()
 
 
-def drive(rover, host):
+def drive(rover, host, video):
     pygame.init()
-    screen = pygame.display.set_mode((460, 210))
+    screen = pygame.display.set_mode(WINDOW_SIZE)
     pygame.display.set_caption("PathFinder")
     font = pygame.font.Font(None, 26)
     speed = 4
     last, last_sent = None, 0
+    shown_jpeg, picture = None, None
     clock = pygame.time.Clock()
     # Promises to repeat the state below, so the rover stops soon after silence.
     rover.sendall(frame(HEARTBEATS))
@@ -103,13 +140,25 @@ def drive(rover, host):
                     return
                 if pygame.K_1 <= event.key <= pygame.K_7:
                     speed = event.key - pygame.K_0
+                if event.key == pygame.K_r:
+                    status = video.latest()[1]
+                    video.send(b"S" if status and status.get("recording") else b"R")
+                if event.key == pygame.K_l:
+                    video.send(b"L")
 
         command = read_keys(speed)
         now = pygame.time.get_ticks()
         if command != last or now - last_sent >= SEND_INTERVAL_MS:
             rover.sendall(command)
             last, last_sent = command, now
-        draw(screen, font, host, speed)
+        jpeg, status, connected = video.latest()
+        if jpeg is not shown_jpeg:
+            shown_jpeg = jpeg
+            try:
+                picture = pygame.image.load(io.BytesIO(jpeg), "frame.jpg") if jpeg else None
+            except pygame.error:
+                pass  # keep the last good picture
+        draw(screen, font, host, speed, picture, status, connected)
         clock.tick(60)
 
 
@@ -124,10 +173,13 @@ def main():
     except OSError as e:
         sys.exit(f"Can't reach the rover at {args.host}:{args.port} ({e}). Is the rover program running?")
 
+    video = VideoLink(args.host)
+    video.start()
+
     with rover:
         rover.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         try:
-            drive(rover, args.host)
+            drive(rover, args.host, video)
         except KeyboardInterrupt:
             pass
         except OSError as e:

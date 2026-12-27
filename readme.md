@@ -68,7 +68,7 @@ python3 main.py
 ### Drive from a Mac
 With the rover program running, on the Mac:
 ```sh
-pip install pygame-ce
+pip install pygame-ce pytest
 python3 mac/drive.py <rover ip>
 ```
 Use the arrow keys or WASD, and 1 to 7 for speed. The phone and the Mac can be connected together: the last one to connect drives, and either can stop the rover.
